@@ -33,7 +33,7 @@ if PUBLIC_DEMO_MODE:
     sample_choice = st.selectbox(
         "Bundled capture",
         ["Public SYN-flood lab capture", "Synthetic example"],
-        help="The public capture is a 100,000-packet excerpt from a published Mininet lab exercise.",
+        help="The public capture is a 20,000-packet excerpt from a published Mininet lab exercise.",
     )
     if sample_choice == "Public SYN-flood lab capture":
         demo_path = ROOT / "data" / "tcp_syn_lab_attack_sample.pcap"
@@ -83,7 +83,7 @@ capture_hash = sha256(data).hexdigest()
 if filename.startswith("tcp_syn_lab_attack_sample"):
     with st.expander("Real capture source and context", expanded=True):
         st.markdown(
-            "This is the first 100,000 packets from the **TCP-SYN attack 3_17-3_25.pcap** "
+            "This is the first 20,000 packets from the **TCP-SYN attack 3_17-3_25.pcap** "
             "in the [SDN-TCP-SYN ATTACK-DDOS DATASET on Mendeley Data](https://data.mendeley.com/datasets/236bd4cjmk/2). "
             "The dataset authors describe a SYN-flood exercise generated in a Mininet lab, alongside a separate normal-traffic capture. "
             "It is a real packet capture from a controlled lab exercise, not a live production incident. "

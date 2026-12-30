@@ -6,7 +6,7 @@ The file `tcp_syn_lab_attack_sample.pcap` is a shortened excerpt of `TCP-SYN att
 
 The dataset is licensed under [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/). The authors describe the attack capture as a TCP SYN-flood exercise generated in a Mininet software-defined networking lab, and separately describe a normal-traffic capture.
 
-This project excerpt contains the first 100,000 packets of the 383,677,336-byte attack PCAP. It was shortened for the hosted demo and was not otherwise modified. The retained packets span approximately 7 minutes 29 seconds of the source capture. The excerpt SHA-256 is `27715ca75af6ac816479da8f3d57a45e7b0fef37ff330e486638165a265f080d` and can be checked with:
+This project excerpt contains the first 20,000 packets of the 383,677,336-byte attack PCAP. It was shortened for the hosted demo and was not otherwise modified. The retained packets span approximately 5 minutes 30 seconds of the source capture. The excerpt SHA-256 is `51f1a8a7b85269c09bbac83c49b1dcbf82962f7db44f4bdac4d06c18e034e3f0` and can be checked with:
 
 ```bash
 sha256sum data/tcp_syn_lab_attack_sample.pcap
