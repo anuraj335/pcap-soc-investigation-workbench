@@ -2,6 +2,8 @@
 
 A local Streamlit app for exploring packet-capture metadata and documenting analyst-reviewed cases. It uses Python, Scapy, pandas, Plotly, and SQLite. It does not use Wazuh or make automatic threat verdicts.
 
+The repo has two separate paths. The public Render app remains a read-only PCAP demo. A Docker Compose stack can run a private lab sensor and live dashboard on a Linux host you control.
+
 ## Live demo
 
 [Open the public app](https://pcap-soc-investigation-workbench.onrender.com/)
@@ -35,6 +37,23 @@ PUBLIC_DEMO_MODE=false streamlit run app.py
 ```
 
 In PowerShell, use `$env:PUBLIC_DEMO_MODE="false"` before running Streamlit. Local uploads are limited to 20 MiB and 100,000 packets.
+
+## Private lab live mode
+
+This path tails local Suricata EVE JSON events. Suricata supplies rule alerts and protocol events. The dashboard refreshes every five seconds, shows recent event details, and lets an analyst save notes and a case status to local SQLite. Rule alerts remain unverified leads for analyst review.
+
+Use a Linux lab host and an interface connected only to a network you are authorized to monitor. Host-interface packet capture can expose other users' traffic. Do not point this at a company or home production interface without written authorization and an approved collection plan. This is a learning deployment, not a hardened multi-user enterprise SOC service.
+
+1. Install Docker Engine and the Docker Compose plugin on the lab host.
+2. Check interface names with `ip -br link` and copy `.env.example` to `.env`.
+3. Set `CAPTURE_INTERFACE` in `.env` to the authorized lab interface. Compose intentionally refuses to start until you choose one.
+4. Start the private stack with `docker compose up --build -d`.
+5. Open `http://127.0.0.1:8501`. View service output with `docker compose logs -f suricata dashboard`.
+6. Stop it with `docker compose down`.
+
+The dashboard port is bound to loopback only. The sensor uses host networking plus `NET_ADMIN`, `NET_RAW`, and `SYS_NICE` capabilities to capture on the selected interface. Event logs and case data are stored under ignored `lab-state/`. Protect and periodically rotate those files. Do not expose this Streamlit port directly to the internet or a shared network. For a company environment, add an approved identity-aware access layer, TLS, retention controls, audit logging, alert tuning, and a supported data store before inviting other analysts.
+
+The live reader reads up to the last 5 MiB and 10,000 complete EVE records on each refresh. It ignores malformed lines. It does not execute Suricata response actions or block traffic. Existing case records are local to this host.
 
 ## Hosting details
 
@@ -72,11 +91,27 @@ src/analyzer.py ----> event tables, DNS, conversations, review prompts
                                          +----> src/report.py (Markdown export)
 ```
 
+Private lab live path:
+
+```text
+Authorized lab interface
+        |
+        v
+Suricata sensor (Docker host network) -> local EVE JSON log
+                                               |
+                                               v
+                                   Streamlit live dashboard
+                                      |              |
+                                  event review   local SQLite cases
+```
+
 ## Safety and limitations
 
 - Analyze only captures you own or have permission to inspect.
 - Treat captures as untrusted input. This demo parses locally and caps the packet count. Do not expose it as a public upload service.
 - The hosted public demo runs with `PUBLIC_DEMO_MODE=true`, which hides uploads and disables persistent case saving. Its included attack traffic comes from a controlled lab exercise and should not be described as a real-world compromise.
+- The private live stack is a single-host lab prototype. It has no authentication, role separation, multi-user database, high availability, or company production support. It binds the web UI to localhost and should remain on a trusted lab host.
+- Suricata alerts depend on the installed and enabled ruleset. No alert does not mean traffic is safe. Validate signatures against packet evidence and your environment.
 - Findings are basic review prompts. Packet volume and repeated DNS requests can be normal, and these checks can miss activity.
 - The app displays metadata. It does not prove intent, identify malware, or provide production-grade detection.
 - Encrypted application payloads are not decrypted. HTTP is labeled based on port and may not be HTTP.

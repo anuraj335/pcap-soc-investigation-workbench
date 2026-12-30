@@ -1,0 +1,29 @@
+services:
+  dashboard:
+    build: .
+    environment:
+      PUBLIC_DEMO_MODE: "false"
+      SOC_MODE: live
+      SURICATA_EVE_PATH: /var/log/suricata/eve.json
+      SOC_CASE_DB: /var/lib/soc/soc_cases.sqlite3
+    ports:
+      - "127.0.0.1:8501:8501"
+    volumes:
+      - ./lab-state/suricata:/var/log/suricata:ro
+      - ./lab-state/cases:/var/lib/soc
+    restart: unless-stopped
+    depends_on:
+      - suricata
+
+  suricata:
+    image: jasonish/suricata:8.0.9
+    network_mode: host
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+      - SYS_NICE
+    environment:
+      SURICATA_OPTIONS: "-i ${CAPTURE_INTERFACE:?Set CAPTURE_INTERFACE in .env first}"
+    volumes:
+      - ./lab-state/suricata:/var/log/suricata
+    restart: unless-stopped

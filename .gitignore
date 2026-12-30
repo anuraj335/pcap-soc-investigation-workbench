@@ -8,3 +8,5 @@ venv/
 *.log
 
 .case_state/
+lab-state/
+.env

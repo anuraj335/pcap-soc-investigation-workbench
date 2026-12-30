@@ -14,9 +14,15 @@ from analyzer import analyze_pcap, events_for_finding
 from case_store import get_case, list_cases, save_case
 from report import make_report
 
+SOC_MODE = os.environ.get("SOC_MODE", "pcap").strip().lower()
 CASE_DB = ROOT / ".case_state" / "soc_cases.sqlite3"
 PUBLIC_DEMO_MODE = os.environ.get("PUBLIC_DEMO_MODE", "true").lower() in {"1", "true", "yes"}
 st.set_page_config(page_title="PCAP SOC Investigation Workbench", page_icon="🛡️", layout="wide")
+
+if not PUBLIC_DEMO_MODE and SOC_MODE == "live":
+    from live_dashboard import render_live_dashboard
+    render_live_dashboard()
+    st.stop()
 
 
 @st.cache_data(show_spinner=False, max_entries=4)
