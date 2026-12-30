@@ -17,25 +17,49 @@ from report import make_report
 CASE_DB = ROOT / ".case_state" / "soc_cases.sqlite3"
 PUBLIC_DEMO_MODE = os.environ.get("PUBLIC_DEMO_MODE", "true").lower() in {"1", "true", "yes"}
 st.set_page_config(page_title="PCAP SOC Investigation Workbench", page_icon="🛡️", layout="wide")
+
+
+@st.cache_data(show_spinner=False, max_entries=4)
+def cached_analysis(capture_bytes: bytes):
+    return analyze_pcap(capture_bytes)
+
+
 st.title("🛡️ PCAP SOC Investigation Workbench")
 st.caption("A local workflow for exploring packet evidence and documenting analyst-reviewed cases.")
 st.info("This demo does not use Wazuh or make automatic threat verdicts. Use only captures you are authorized to analyze.")
 
 if PUBLIC_DEMO_MODE:
-    st.caption("Public demo mode is read-only and uses the included synthetic capture.")
-    demo_path = ROOT / "data" / "demo.pcap"
+    st.caption("Public demo mode is read-only. Choose a bundled capture to explore.")
+    sample_choice = st.selectbox(
+        "Bundled capture",
+        ["Public SYN-flood lab capture", "Synthetic example"],
+        help="The public capture is a 100,000-packet excerpt from a published Mininet lab exercise.",
+    )
+    if sample_choice == "Public SYN-flood lab capture":
+        demo_path = ROOT / "data" / "tcp_syn_lab_attack_sample.pcap"
+        filename = "tcp_syn_lab_attack_sample.pcap (published lab PCAP excerpt)"
+    else:
+        demo_path = ROOT / "data" / "demo.pcap"
+        filename = "demo.pcap (synthetic)"
     data = demo_path.read_bytes() if demo_path.exists() else b""
-    filename = "demo.pcap (synthetic)"
 else:
     uploaded = st.file_uploader("Upload a PCAP or PCAPNG file", type=["pcap", "pcapng", "cap"])
-    use_demo = st.checkbox("Use the included synthetic demo capture", value=uploaded is None)
+    use_demo = st.checkbox("Use a bundled sample capture", value=uploaded is None)
     if uploaded is not None:
         data = uploaded.getvalue()
         filename = uploaded.name
     elif use_demo:
-        demo_path = ROOT / "data" / "demo.pcap"
+        sample_choice = st.selectbox(
+            "Bundled capture",
+            ["Public SYN-flood lab capture", "Synthetic example"],
+        )
+        if sample_choice == "Public SYN-flood lab capture":
+            demo_path = ROOT / "data" / "tcp_syn_lab_attack_sample.pcap"
+            filename = "tcp_syn_lab_attack_sample.pcap (published lab PCAP excerpt)"
+        else:
+            demo_path = ROOT / "data" / "demo.pcap"
+            filename = "demo.pcap (synthetic)"
         data = demo_path.read_bytes() if demo_path.exists() else b""
-        filename = "demo.pcap (synthetic)"
     else:
         data = b""
         filename = ""
@@ -46,7 +70,7 @@ if not data:
 
 try:
     with st.spinner("Parsing capture metadata…"):
-        result = analyze_pcap(data)
+        result = cached_analysis(data)
 except ValueError as exc:
     st.error(str(exc))
     st.stop()
@@ -55,6 +79,17 @@ except Exception:
     st.stop()
 
 capture_hash = sha256(data).hexdigest()
+
+if filename.startswith("tcp_syn_lab_attack_sample"):
+    with st.expander("Real capture source and context", expanded=True):
+        st.markdown(
+            "This is the first 100,000 packets from the **TCP-SYN attack 3_17-3_25.pcap** "
+            "in the [SDN-TCP-SYN ATTACK-DDOS DATASET on Mendeley Data](https://data.mendeley.com/datasets/236bd4cjmk/2). "
+            "The dataset authors describe a SYN-flood exercise generated in a Mininet lab, alongside a separate normal-traffic capture. "
+            "It is a real packet capture from a controlled lab exercise, not a live production incident. "
+            "The dataset is licensed CC BY 4.0. See [data/ATTRIBUTION.md](https://github.com/anuraj335/pcap-soc-investigation-workbench/blob/main/data/ATTRIBUTION.md) for attribution and modification details."
+        )
+        st.caption("The prompts below are basic review cues. They do not label the capture as malicious or replace analyst validation.")
 
 with st.sidebar:
     st.header("Evidence filters")

@@ -47,5 +47,13 @@ class AnalyzerTests(unittest.TestCase):
             self.assertEqual(get_case(database, "capture-hash", finding["finding_id"])["status"], "Closed")
             self.assertEqual(len(list_cases(database, "capture-hash")), 1)
 
+class PublicCaptureTests(unittest.TestCase):
+    def test_published_syn_flood_excerpt_is_analyzable(self):
+        capture = ROOT / "data" / "tcp_syn_lab_attack_sample.pcap"
+        result = analyze_pcap(capture.read_bytes())
+        self.assertEqual(result["packet_count"], 100_000)
+        self.assertIn("TCP", result["protocols"]["protocol"].tolist())
+        self.assertTrue(any(item["category"] == "Traffic volume" for item in result["findings"]))
+
 if __name__ == "__main__":
     unittest.main()
