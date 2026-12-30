@@ -8,6 +8,7 @@ import pandas as pd
 from scapy.all import DNS, IP, IPv6, TCP, UDP, rdpcap
 
 MAX_PACKETS = 100_000
+MAX_CAPTURE_BYTES = 20 * 1024 * 1024
 
 
 def _decode_name(value: Any) -> str:
@@ -20,6 +21,8 @@ def analyze_pcap(uploaded_file: bytes) -> dict[str, Any]:
     """Parse PCAP bytes and return tables, review prompts, and event metadata."""
     if not uploaded_file:
         raise ValueError("The uploaded file is empty.")
+    if len(uploaded_file) > MAX_CAPTURE_BYTES:
+        raise ValueError("Capture is larger than the 20 MiB local demo limit.")
     try:
         packets = rdpcap(BytesIO(uploaded_file), count=MAX_PACKETS + 1)
     except Exception as exc:

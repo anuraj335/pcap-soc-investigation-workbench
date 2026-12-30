@@ -22,7 +22,23 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-The app opens in your browser. Choose **Use the included synthetic demo capture** or upload a capture you are authorized to analyze.
+The app opens in your browser. Public demo mode is on by default. To enable local PCAP upload and local SQLite case saving, start the app with `PUBLIC_DEMO_MODE=false`:
+
+```bash
+PUBLIC_DEMO_MODE=false streamlit run app.py
+```
+
+In PowerShell, use `$env:PUBLIC_DEMO_MODE="false"` before running Streamlit. Local uploads are limited to 20 MiB and 100,000 packets.
+
+## Deploy to Streamlit Community Cloud
+
+The hosted app defaults to public demo mode. Visitors can explore the generated capture and export reports. Uploads and persistent case saving stay disabled, which prevents visitor captures and case notes from being written to shared app storage.
+
+1. Sign in to [Streamlit Community Cloud](https://share.streamlit.io/) with the GitHub account that owns this repository.
+2. Choose **Create app**, select this repository, branch `main`, and entrypoint `app.py`.
+3. Choose an available app subdomain and deploy.
+
+Community Cloud deploys apps from GitHub and refreshes them after repository updates. See the [official deployment guide](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy) for account setup and deployment details.
 
 To regenerate the demo capture:
 
@@ -58,6 +74,7 @@ src/analyzer.py ----> event tables, DNS, conversations, review prompts
 
 - Analyze only captures you own or have permission to inspect.
 - Treat captures as untrusted input. This demo parses locally and caps the packet count. Do not expose it as a public upload service.
+- The hosted public demo runs with `PUBLIC_DEMO_MODE=true`, which hides uploads and disables persistent case saving.
 - Findings are basic review prompts. Packet volume and repeated DNS requests can be normal, and these checks can miss activity.
 - The app displays metadata. It does not prove intent, identify malware, or provide production-grade detection.
 - Encrypted application payloads are not decrypted. HTTP is labeled based on port and may not be HTTP.

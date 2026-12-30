@@ -1,5 +1,6 @@
 """PCAP SOC Investigation Workbench — local, read-only traffic triage demo."""
 from hashlib import sha256
+import os
 from pathlib import Path
 import sys
 
@@ -14,24 +15,30 @@ from case_store import get_case, list_cases, save_case
 from report import make_report
 
 CASE_DB = ROOT / ".case_state" / "soc_cases.sqlite3"
+PUBLIC_DEMO_MODE = os.environ.get("PUBLIC_DEMO_MODE", "true").lower() in {"1", "true", "yes"}
 st.set_page_config(page_title="PCAP SOC Investigation Workbench", page_icon="🛡️", layout="wide")
 st.title("🛡️ PCAP SOC Investigation Workbench")
 st.caption("A local workflow for exploring packet evidence and documenting analyst-reviewed cases.")
 st.info("This demo does not use Wazuh or make automatic threat verdicts. Use only captures you are authorized to analyze.")
 
-uploaded = st.file_uploader("Upload a PCAP or PCAPNG file", type=["pcap", "pcapng", "cap"])
-use_demo = st.checkbox("Use the included synthetic demo capture", value=uploaded is None)
-
-if uploaded is not None:
-    data = uploaded.getvalue()
-    filename = uploaded.name
-elif use_demo:
+if PUBLIC_DEMO_MODE:
+    st.caption("Public demo mode is read-only and uses the included synthetic capture.")
     demo_path = ROOT / "data" / "demo.pcap"
     data = demo_path.read_bytes() if demo_path.exists() else b""
     filename = "demo.pcap (synthetic)"
 else:
-    data = b""
-    filename = ""
+    uploaded = st.file_uploader("Upload a PCAP or PCAPNG file", type=["pcap", "pcapng", "cap"])
+    use_demo = st.checkbox("Use the included synthetic demo capture", value=uploaded is None)
+    if uploaded is not None:
+        data = uploaded.getvalue()
+        filename = uploaded.name
+    elif use_demo:
+        demo_path = ROOT / "data" / "demo.pcap"
+        data = demo_path.read_bytes() if demo_path.exists() else b""
+        filename = "demo.pcap (synthetic)"
+    else:
+        data = b""
+        filename = ""
 
 if not data:
     st.warning("Choose a capture or select the synthetic demo capture to begin.")
@@ -122,30 +129,34 @@ with case_tab:
         st.markdown(f"**Evidence summary**  \n{selected_finding['detail']}")
         st.dataframe(related_events, width="stretch", hide_index=True)
 
-        existing = get_case(CASE_DB, capture_hash, selected_id)
-        widget_key = sha256(f"{capture_hash}:{selected_id}".encode()).hexdigest()[:12]
-        with st.form(f"case-form-{widget_key}"):
-            status_options = ["New", "Investigating", "Escalated", "Closed"]
-            saved_status = existing["status"] if existing else "New"
-            saved_notes = existing["notes"] if existing else ""
-            case_status = st.selectbox("Case status", status_options,
-                                       index=status_options.index(saved_status), key=f"status-{widget_key}")
-            case_notes = st.text_area("Analyst notes", value=saved_notes,
-                                      placeholder="Record evidence, interpretation, and next steps…",
-                                      key=f"notes-{widget_key}")
-            submitted = st.form_submit_button("Save case")
-        if submitted:
-            saved = save_case(CASE_DB, capture_hash, selected_finding, case_status, case_notes)
-            st.success(f"Saved case {saved['case_id']} with status {saved['status']}.")
+        if PUBLIC_DEMO_MODE:
+            st.caption("Case saving is disabled in the public demo. Run locally to create and save cases.")
+        else:
+            existing = get_case(CASE_DB, capture_hash, selected_id)
+            widget_key = sha256(f"{capture_hash}:{selected_id}".encode()).hexdigest()[:12]
+            with st.form(f"case-form-{widget_key}"):
+                status_options = ["New", "Investigating", "Escalated", "Closed"]
+                saved_status = existing["status"] if existing else "New"
+                saved_notes = existing["notes"] if existing else ""
+                case_status = st.selectbox("Case status", status_options,
+                                           index=status_options.index(saved_status), key=f"status-{widget_key}")
+                case_notes = st.text_area("Analyst notes", value=saved_notes,
+                                          placeholder="Record evidence, interpretation, and next steps…",
+                                          key=f"notes-{widget_key}")
+                submitted = st.form_submit_button("Save case")
+            if submitted:
+                saved = save_case(CASE_DB, capture_hash, selected_finding, case_status, case_notes)
+                st.success(f"Saved case {saved['case_id']} with status {saved['status']}.")
 
-    st.subheader("Saved case queue for this capture")
-    current_cases = list_cases(CASE_DB, capture_hash)
-    if current_cases:
-        queue = pd.DataFrame(current_cases)
-        st.dataframe(queue[["case_id", "title", "severity", "status", "updated_at"]],
-                     width="stretch", hide_index=True)
-    else:
-        st.caption("Save a review prompt as a case to start the queue. Cases are stored locally on this computer.")
+    if not PUBLIC_DEMO_MODE:
+        st.subheader("Saved case queue for this capture")
+        current_cases = list_cases(CASE_DB, capture_hash)
+        if current_cases:
+            queue = pd.DataFrame(current_cases)
+            st.dataframe(queue[["case_id", "title", "severity", "status", "updated_at"]],
+                         width="stretch", hide_index=True)
+        else:
+            st.caption("Save a review prompt as a case to start the queue. Cases are stored locally on this computer.")
 
 with evidence_tab:
     st.subheader("Network conversations")
@@ -165,7 +176,7 @@ with report_tab:
             "Include a case in the report", [item["finding_id"] for item in result["findings"]],
             format_func=lambda value: finding_labels[value], key="report-finding",
         )
-        case_for_report = get_case(CASE_DB, capture_hash, selected_report_id)
+        case_for_report = None if PUBLIC_DEMO_MODE else get_case(CASE_DB, capture_hash, selected_report_id)
         if case_for_report is None:
             selected_report_finding = next(item for item in result["findings"] if item["finding_id"] == selected_report_id)
             case_for_report = {**selected_report_finding, "status": "Not saved", "notes": ""}
