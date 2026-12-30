@@ -48,8 +48,9 @@ Use a Linux lab host and an interface connected only to a network you are author
 2. Check interface names with `ip -br link` and copy `.env.example` to `.env`.
 3. Set `CAPTURE_INTERFACE` in `.env` to the authorized lab interface. Compose intentionally refuses to start until you choose one.
 4. Start the private stack with `docker compose up --build -d`.
-5. Open `http://127.0.0.1:8501`. View service output with `docker compose logs -f suricata dashboard`.
-6. Stop it with `docker compose down`.
+5. Install the default ET Open ruleset and restart the sensor with `docker compose exec --user suricata suricata suricata-update -f && docker compose restart suricata`.
+6. Open `http://127.0.0.1:8501`. View service output with `docker compose logs -f suricata dashboard`.
+7. Stop it with `docker compose down`.
 
 The dashboard port is bound to loopback only. The sensor uses host networking plus `NET_ADMIN`, `NET_RAW`, and `SYS_NICE` capabilities to capture on the selected interface. Event logs and case data are stored under ignored `lab-state/`. Protect and periodically rotate those files. Do not expose this Streamlit port directly to the internet or a shared network. For a company environment, add an approved identity-aware access layer, TLS, retention controls, audit logging, alert tuning, and a supported data store before inviting other analysts.
 
