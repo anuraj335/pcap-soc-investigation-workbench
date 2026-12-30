@@ -51,7 +51,7 @@ class PublicCaptureTests(unittest.TestCase):
     def test_published_syn_flood_excerpt_is_analyzable(self):
         capture = ROOT / "data" / "tcp_syn_lab_attack_sample.pcap"
         result = analyze_pcap(capture.read_bytes())
-        self.assertEqual(result["packet_count"], 20_000)
+        self.assertEqual(result["packet_count"], 5_000)
         self.assertIn("TCP", result["protocols"]["protocol"].tolist())
         self.assertTrue(any(item["category"] == "Traffic volume" for item in result["findings"]))
 

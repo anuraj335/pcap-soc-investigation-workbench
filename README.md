@@ -6,7 +6,7 @@ A local Streamlit app for exploring packet-capture metadata and documenting anal
 
 [Open the public app](https://pcap-soc-investigation-workbench.onrender.com/)
 
-The hosted version runs in read-only public demo mode. It opens with a 20,000-packet excerpt from a published TCP SYN-flood lab capture, with a generated synthetic example available as a fallback. Visitors can inspect review prompts and export a report. PCAP uploads and persistent case saving are disabled.
+The hosted version runs in read-only public demo mode. It opens with a 5,000-packet excerpt from a published TCP SYN-flood lab capture, with a generated synthetic example available as a fallback. Visitors can inspect review prompts and export a report. PCAP uploads and persistent case saving are disabled.
 
 ## What it does
 
@@ -40,7 +40,7 @@ In PowerShell, use `$env:PUBLIC_DEMO_MODE="false"` before running Streamlit. Loc
 
 The app is deployed as a free Render web service from the public Git repository. Render’s public-repository connection does not automatically deploy later repository changes, so redeploy from the Render dashboard after pushing updates. Free instances sleep after idle periods and may take around a minute to wake.
 
-The included public capture is an excerpt. It contains the first 20,000 packets from the dataset file `TCP-SYN attack 3_17-3_25.pcap`. Dataset authors describe the traffic as a Mininet lab SYN-flood exercise. The sample and required attribution are documented in [`data/ATTRIBUTION.md`](data/ATTRIBUTION.md).
+The included public capture is an excerpt. It contains the first 5,000 packets from the dataset file `TCP-SYN attack 3_17-3_25.pcap`. Dataset authors describe the traffic as a Mininet lab SYN-flood exercise. The sample and required attribution are documented in [`data/ATTRIBUTION.md`](data/ATTRIBUTION.md).
 
 To regenerate the synthetic demo capture:
 
