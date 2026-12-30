@@ -2,6 +2,12 @@
 
 A local Streamlit app for exploring packet-capture metadata and documenting analyst-reviewed cases. It uses Python, Scapy, pandas, Plotly, and SQLite. It does not use Wazuh or make automatic threat verdicts.
 
+## Live demo
+
+[Open the public app](https://pcap-soc-investigation-workbench.onrender.com/)
+
+The hosted version runs in read-only public demo mode with the generated synthetic capture. Visitors can inspect findings and export a report. PCAP uploads and persistent case saving are disabled.
+
 ## What it does
 
 1. Loads a `.pcap`, `.pcapng`, or `.cap` capture, with a 100,000 packet parsing cap.
@@ -30,15 +36,9 @@ PUBLIC_DEMO_MODE=false streamlit run app.py
 
 In PowerShell, use `$env:PUBLIC_DEMO_MODE="false"` before running Streamlit. Local uploads are limited to 20 MiB and 100,000 packets.
 
-## Deploy to Streamlit Community Cloud
+## Hosting details
 
-The hosted app defaults to public demo mode. Visitors can explore the generated capture and export reports. Uploads and persistent case saving stay disabled, which prevents visitor captures and case notes from being written to shared app storage.
-
-1. Sign in to [Streamlit Community Cloud](https://share.streamlit.io/) with the GitHub account that owns this repository.
-2. Choose **Create app**, select this repository, branch `main`, and entrypoint `app.py`.
-3. Choose an available app subdomain and deploy.
-
-Community Cloud deploys apps from GitHub and refreshes them after repository updates. See the [official deployment guide](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy) for account setup and deployment details.
+The app is deployed as a free Render web service from the public Git repository. Render’s public-repository connection does not automatically deploy later repository changes, so redeploy from the Render dashboard after pushing updates. Free instances sleep after idle periods and may take around a minute to wake.
 
 To regenerate the demo capture:
 
