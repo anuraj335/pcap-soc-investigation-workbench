@@ -1,11 +1,11 @@
-"""Extract a small set of network metadata from PCAP files for analyst review."""
-from collections import Counter, defaultdict
+"""Extract network metadata from PCAP files for analyst review."""
+from collections import Counter
 from datetime import datetime, timezone
 from io import BytesIO
 from typing import Any
 
 import pandas as pd
-from scapy.all import DNS, DNSQR, IP, IPv6, TCP, UDP, rdpcap
+from scapy.all import DNS, IP, IPv6, TCP, UDP, rdpcap
 
 MAX_PACKETS = 100_000
 
@@ -17,15 +17,20 @@ def _decode_name(value: Any) -> str:
 
 
 def analyze_pcap(uploaded_file: bytes) -> dict[str, Any]:
-    """Parse uploaded PCAP bytes and return JSON-friendly tables and summaries."""
-    packets = rdpcap(BytesIO(uploaded_file), count=MAX_PACKETS + 1)
+    """Parse PCAP bytes and return tables, review prompts, and event metadata."""
+    if not uploaded_file:
+        raise ValueError("The uploaded file is empty.")
+    try:
+        packets = rdpcap(BytesIO(uploaded_file), count=MAX_PACKETS + 1)
+    except Exception as exc:
+        raise ValueError("This file could not be decoded as a PCAP or PCAPNG capture.") from exc
     if len(packets) > MAX_PACKETS:
         raise ValueError(f"Capture exceeds the {MAX_PACKETS:,}-packet demo limit.")
     if not packets:
         raise ValueError("The capture contains no packets.")
 
-    rows = []
-    dns_rows = []
+    rows: list[dict[str, Any]] = []
+    dns_rows: list[dict[str, Any]] = []
     protocol_counts: Counter[str] = Counter()
     conversations: dict[tuple, dict[str, Any]] = {}
     source_counts: Counter[str] = Counter()
@@ -53,7 +58,8 @@ def analyze_pcap(uploaded_file: bytes) -> dict[str, Any]:
             protocol = "HTTP (port-based)"
 
         protocol_counts[protocol] += 1
-        source_counts[src] += 1
+        if src != "unknown":
+            source_counts[src] += 1
         rows.append({
             "time": timestamp,
             "source": src,
@@ -65,12 +71,11 @@ def analyze_pcap(uploaded_file: bytes) -> dict[str, Any]:
             "tcp_flags": str(packet[TCP].flags) if packet.haslayer(TCP) else "",
         })
 
-        left = (src, sport)
-        right = (dst, dport)
-        key = tuple(sorted((left, right), key=str))
+        endpoints = sorted(((src, sport), (dst, dport)), key=str)
+        key = (protocol.split(" ")[0], endpoints[0], endpoints[1])
         conv = conversations.setdefault(key, {
-            "endpoint_a": f"{left[0]}:{left[1] if left[1] is not None else '-'}",
-            "endpoint_b": f"{right[0]}:{right[1] if right[1] is not None else '-'}",
+            "endpoint_a": f"{endpoints[0][0]}:{endpoints[0][1] if endpoints[0][1] is not None else '-'}",
+            "endpoint_b": f"{endpoints[1][0]}:{endpoints[1][1] if endpoints[1][1] is not None else '-'}",
             "packets": 0,
             "bytes": 0,
             "protocol": protocol,
@@ -79,7 +84,7 @@ def analyze_pcap(uploaded_file: bytes) -> dict[str, Any]:
         conv["bytes"] += len(packet)
 
         if packet.haslayer(DNS) and packet[DNS].qd and packet[DNS].qr == 0:
-            query = packet[DNS].qd
+            query = packet[DNS].qd[0] if isinstance(packet[DNS].qd, list) else packet[DNS].qd
             domain = _decode_name(query.qname)
             dns_rows.append({"time": timestamp, "source": src, "domain": domain,
                              "query_type": int(query.qtype)})
@@ -93,20 +98,30 @@ def analyze_pcap(uploaded_file: bytes) -> dict[str, Any]:
     protocol_df = pd.DataFrame(protocol_counts.items(), columns=["protocol", "packets"])
     protocol_df = protocol_df.sort_values("packets", ascending=False, ignore_index=True)
 
-    findings = []
+    findings: list[dict[str, Any]] = []
     for source, count in source_counts.items():
         if count >= 20:
             findings.append({
+                "finding_id": f"source-volume:{source}",
                 "severity": "Review",
                 "title": "High packet volume from one source",
+                "category": "Traffic volume",
                 "detail": f"{source} appears in {count} packets. Volume alone does not establish malicious activity.",
                 "source": source,
+                "event_count": count,
             })
-    if len(dns) >= 10:
+    if not dns.empty:
         repeated = dns.groupby("domain").size().sort_values(ascending=False)
         for domain, count in repeated[repeated >= 5].items():
-            findings.append({"severity": "Info", "title": "Repeated DNS query",
-                             "detail": f"{domain} was queried {int(count)} times.", "source": "DNS"})
+            findings.append({
+                "finding_id": f"repeated-dns:{domain}",
+                "severity": "Info",
+                "title": "Repeated DNS query",
+                "category": "DNS activity",
+                "detail": f"{domain} was queried {int(count)} times. Repetition can be normal application behavior.",
+                "source": "DNS",
+                "event_count": int(count),
+            })
 
     return {
         "events": events,
@@ -119,3 +134,15 @@ def analyze_pcap(uploaded_file: bytes) -> dict[str, Any]:
         "start_time": events["time"].min(),
         "end_time": events["time"].max(),
     }
+
+
+def events_for_finding(result: dict[str, Any], finding: dict[str, Any]) -> pd.DataFrame:
+    """Return evidence rows associated with a review prompt."""
+    events = result["events"]
+    if finding["finding_id"].startswith("source-volume:"):
+        return events[events["source"] == finding["source"]].copy()
+    domain = finding["finding_id"].removeprefix("repeated-dns:")
+    dns = result["dns"]
+    matched_dns = dns[dns["domain"] == domain]
+    return events[events["time"].isin(matched_dns["time"]) &
+                  events["source"].isin(matched_dns["source"])].copy()
